@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\OrganisationRole;
+use App\Models\Organisation;
 use App\Models\User;
 
 test('profile page is displayed', function () {
@@ -123,4 +125,77 @@ test('correct password must be provided to delete account', function () {
         ->assertRedirect(route('profile.edit'));
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('the last owner of an organisation cannot delete their account', function () {
+    $user = User::factory()->create();
+    Organisation::createWithOwner('Acme Inc.', $user);
+
+    $response = $this
+        ->actingAs($user)
+        ->from(route('profile.edit'))
+        ->delete(route('profile.destroy'), [
+            'password' => 'password',
+        ]);
+
+    $response
+        ->assertSessionHasErrors('password')
+        ->assertRedirect(route('profile.edit'));
+
+    $this->assertAuthenticatedAs($user);
+    expect($user->fresh())->not->toBeNull();
+});
+
+test('an owner cannot delete their account while they are the last owner of any organisation', function () {
+    $user = User::factory()->create();
+    Organisation::createWithOwner('Acme Inc.', $user);
+
+    $otherOrganisation = Organisation::createWithOwner('Other Org', User::factory()->create());
+    addOrganisationMember($otherOrganisation, OrganisationRole::Owner, null, $user);
+
+    $this->actingAs($user)
+        ->from(route('profile.edit'))
+        ->delete(route('profile.destroy'), [
+            'password' => 'password',
+        ])
+        ->assertSessionHasErrors('password')
+        ->assertRedirect(route('profile.edit'));
+
+    expect($user->fresh())->not->toBeNull()
+        ->and($otherOrganisation->roleOf($user))->toBe(OrganisationRole::Owner);
+});
+
+test('an owner can delete their account when another owner remains', function () {
+    $user = User::factory()->create();
+    $organisation = Organisation::createWithOwner('Acme Inc.', $user);
+    $organisation->users()->attach(User::factory()->create(), [
+        'role' => OrganisationRole::Owner->value,
+    ]);
+
+    $this->actingAs($user)
+        ->delete(route('profile.destroy'), [
+            'password' => 'password',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('home'));
+
+    $this->assertGuest();
+    expect($user->fresh())->toBeNull()
+        ->and($organisation->memberships()->where('role', OrganisationRole::Owner->value)->count())->toBe(1);
+});
+
+test('a member who is not an owner can delete their account', function () {
+    $organisation = Organisation::createWithOwner('Acme Inc.', User::factory()->create());
+    $user = User::factory()->create();
+    $organisation->users()->attach($user, ['role' => OrganisationRole::Employee->value]);
+
+    $this->actingAs($user)
+        ->delete(route('profile.destroy'), [
+            'password' => 'password',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('home'));
+
+    $this->assertGuest();
+    expect($user->fresh())->toBeNull();
 });

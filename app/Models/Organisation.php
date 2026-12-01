@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,8 +27,18 @@ class Organisation extends Model
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class)
-            ->withPivot('role')
+            ->withPivot('role', 'manager_membership_id')
             ->withTimestamps();
+    }
+
+    /**
+     * The membership records for this organisation, including role and team lead.
+     *
+     * @return HasMany<OrganisationMembership, $this>
+     */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(OrganisationMembership::class);
     }
 
     /**
@@ -35,7 +46,7 @@ class Organisation extends Model
      */
     public function hasMember(User $user): bool
     {
-        return $this->users()->whereKey($user->getKey())->exists();
+        return $user->membershipIn($this) !== null;
     }
 
     /**
@@ -43,15 +54,7 @@ class Organisation extends Model
      */
     public function roleOf(User $user): ?OrganisationRole
     {
-        $membership = $this->users()->whereKey($user->getKey())->first();
-
-        if ($membership === null) {
-            return null;
-        }
-
-        $role = $membership->getRelation('pivot')->getAttribute('role');
-
-        return is_string($role) ? OrganisationRole::tryFrom($role) : null;
+        return $user->membershipIn($this)?->role;
     }
 
     /**

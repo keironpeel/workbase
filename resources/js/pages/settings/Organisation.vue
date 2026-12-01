@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import { Form, Head, useForm } from '@inertiajs/vue3';
-import OrganisationMemberController from '@/actions/App/Http/Controllers/Settings/OrganisationMemberController';
+import { Form, Head, Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import SettingsOrganisationController from '@/actions/App/Http/Controllers/Settings/OrganisationController';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/organisation';
-import type { OrganisationMember, OrganisationRole } from '@/types';
+import { index as teamIndex } from '@/routes/team';
 
 defineOptions({
     layout: {
@@ -22,37 +21,10 @@ defineOptions({
     },
 });
 
-type Props = {
-    organisation: {
-        id: number;
-        name: string;
-        slug: string;
-    };
-    members: OrganisationMember[];
-    canManageMembers: boolean;
-};
-
-const props = defineProps<Props>();
-
-const roleLabels: Record<OrganisationRole, string> = {
-    owner: 'Owner',
-    manager: 'Manager',
-    employee: 'Employee',
-};
-
-const memberForm = useForm<{ role: OrganisationRole }>({ role: 'employee' });
-
-function changeRole(
-    member: OrganisationMember,
-    newRole: OrganisationRole,
-): void {
-    memberForm
-        .transform(() => ({ role: newRole }))
-        .submit('patch', OrganisationMemberController.update.url(member.id), {
-            preserveScroll: true,
-            onFinish: () => memberForm.transform(() => ({ role: 'employee' })),
-        });
-}
+const page = usePage();
+const organisation = computed(() => page.props.organisation.current);
+const canUpdate = computed(() => page.props.organisation.can.update);
+const canManageTeam = computed(() => page.props.organisation.can.view_team);
 </script>
 
 <template>
@@ -65,10 +37,11 @@ function changeRole(
             <Heading
                 variant="small"
                 title="Organisation"
-                description="Update your organisation's name"
+                description="Your organisation's name and address"
             />
 
             <Form
+                v-if="canUpdate"
                 v-bind="SettingsOrganisationController.update.form()"
                 class="space-y-6"
                 v-slot="{ errors, processing }"
@@ -79,7 +52,7 @@ function changeRole(
                         id="name"
                         class="mt-1 block w-full"
                         name="name"
-                        :default-value="props.organisation.name"
+                        :default-value="organisation?.name ?? ''"
                         required
                         autocomplete="organization"
                         placeholder="Organisation name"
@@ -93,7 +66,7 @@ function changeRole(
                         id="slug"
                         class="mt-1 block w-full"
                         name="slug"
-                        :default-value="props.organisation.slug"
+                        :default-value="organisation?.slug ?? ''"
                         readonly
                         disabled
                         aria-describedby="slug-help"
@@ -112,70 +85,50 @@ function changeRole(
                     >
                 </div>
             </Form>
+
+            <div v-else class="space-y-4">
+                <dl
+                    class="divide-y divide-border rounded-md border border-border"
+                >
+                    <div class="p-4">
+                        <dt class="text-sm font-medium text-muted-foreground">
+                            Name
+                        </dt>
+                        <dd class="mt-1 text-sm">
+                            {{ organisation?.name }}
+                        </dd>
+                    </div>
+                    <div class="p-4">
+                        <dt class="text-sm font-medium text-muted-foreground">
+                            Slug
+                        </dt>
+                        <dd class="mt-1 text-sm">
+                            {{ organisation?.slug }}
+                        </dd>
+                    </div>
+                </dl>
+                <p class="text-sm text-muted-foreground">
+                    Only organisation owners can change these settings.
+                </p>
+            </div>
         </div>
 
-        <div class="flex flex-col space-y-6">
+        <div v-if="canManageTeam" class="flex flex-col space-y-3">
             <Heading
                 variant="small"
-                title="Members"
-                description="People who belong to this organisation"
+                title="Team"
+                description="Roles and team assignments are managed separately"
             />
-
-            <ul
-                class="divide-y divide-border rounded-md border border-border"
-                data-test="members-list"
-            >
-                <li
-                    v-for="member in props.members"
-                    :key="member.id"
-                    class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+            <p class="text-sm text-muted-foreground">
+                Manage roles, team leads and member access on the
+                <Link
+                    :href="teamIndex()"
+                    class="font-medium text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
                 >
-                    <div class="min-w-0">
-                        <p class="truncate font-medium">{{ member.name }}</p>
-                        <p class="truncate text-sm text-muted-foreground">
-                            {{ member.email }}
-                        </p>
-                    </div>
-
-                    <div class="flex items-center gap-3">
-                        <Badge v-if="!props.canManageMembers" variant="outline">
-                            {{ roleLabels[member.role] }}
-                        </Badge>
-
-                        <label
-                            v-else
-                            class="sr-only"
-                            :for="`role-${member.id}`"
-                        >
-                            Role for {{ member.name }}
-                        </label>
-                        <select
-                            v-if="props.canManageMembers"
-                            :id="`role-${member.id}`"
-                            class="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
-                            :value="member.role"
-                            :data-test="`role-select-${member.id}`"
-                            @change="
-                                changeRole(
-                                    member,
-                                    ($event.target as HTMLSelectElement)
-                                        .value as OrganisationRole,
-                                )
-                            "
-                        >
-                            <option
-                                v-for="(_, value) in roleLabels"
-                                :key="value"
-                                :value="value"
-                            >
-                                {{ roleLabels[value] }}
-                            </option>
-                        </select>
-                    </div>
-                </li>
-            </ul>
-
-            <InputError class="mt-2" :message="memberForm.errors.role" />
+                    Team page
+                </Link>
+                .
+            </p>
         </div>
     </div>
 </template>

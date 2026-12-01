@@ -26,6 +26,19 @@ class OrganisationPolicy
     }
 
     /**
+     * Determine whether the user can view the organisation's team management page.
+     * Team management is available to owners and managers.
+     */
+    public function viewTeam(User $user, Organisation $organisation): bool
+    {
+        return in_array(
+            $organisation->roleOf($user),
+            [OrganisationRole::Owner, OrganisationRole::Manager],
+            true,
+        );
+    }
+
+    /**
      * Determine whether the user can manage member roles.
      * Member management is restricted to owners.
      */

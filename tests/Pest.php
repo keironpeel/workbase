@@ -1,5 +1,9 @@
 <?php
 
+use App\Enums\OrganisationRole;
+use App\Models\Organisation;
+use App\Models\OrganisationMembership;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -47,4 +51,51 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * Create an organisation owned by the given user, or a new one.
+ *
+ * @return array{0: Organisation, 1: User, 2: OrganisationMembership}
+ */
+function organisationWithOwner(?User $owner = null): array
+{
+    $owner ??= User::factory()->create();
+
+    $organisation = Organisation::createWithOwner('Acme Inc.', $owner);
+
+    $membership = $organisation->memberships()
+        ->where('user_id', $owner->getKey())
+        ->firstOrFail();
+
+    return [$organisation, $owner, $membership];
+}
+
+/**
+ * Add a member with the given role to an organisation.
+ */
+function addOrganisationMember(
+    Organisation $organisation,
+    OrganisationRole $role,
+    ?OrganisationMembership $manager = null,
+    ?User $user = null,
+): OrganisationMembership {
+    return OrganisationMembership::factory()
+        ->for($organisation)
+        ->for($user ?? User::factory()->create(), 'user')
+        ->state([
+            'role' => $role,
+            'manager_membership_id' => $manager?->getKey(),
+        ])
+        ->create();
+}
+
+/**
+ * Get the founding owner's membership for an organisation.
+ */
+function organisationOwnerMembership(Organisation $organisation): OrganisationMembership
+{
+    return $organisation->memberships()
+        ->where('role', OrganisationRole::Owner->value)
+        ->firstOrFail();
 }

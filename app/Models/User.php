@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -43,6 +44,13 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected ?Organisation $currentOrganisation = null;
 
     /**
+     * Membership records resolved during this request, keyed by organisation id.
+     *
+     * @var array<int, OrganisationMembership|null>
+     */
+    protected array $membershipsByOrganisation = [];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -64,8 +72,37 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function organisations(): BelongsToMany
     {
         return $this->belongsToMany(Organisation::class)
-            ->withPivot('role')
+            ->withPivot('role', 'manager_membership_id')
             ->withTimestamps();
+    }
+
+    /**
+     * The user's organisation membership records.
+     *
+     * @return HasMany<OrganisationMembership, $this>
+     */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(OrganisationMembership::class);
+    }
+
+    /**
+     * Get the user's membership of the given organisation, cached for this request.
+     */
+    public function membershipIn(Organisation|int $organisation): ?OrganisationMembership
+    {
+        $organisationId = $organisation instanceof Organisation
+            ? (int) $organisation->getKey()
+            : $organisation;
+
+        if (! array_key_exists($organisationId, $this->membershipsByOrganisation)) {
+            $this->membershipsByOrganisation[$organisationId] = OrganisationMembership::query()
+                ->where('organisation_id', $organisationId)
+                ->where('user_id', $this->getKey())
+                ->first();
+        }
+
+        return $this->membershipsByOrganisation[$organisationId];
     }
 
     /**
@@ -89,6 +126,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     public function currentOrganisationRole(): ?OrganisationRole
     {
-        return $this->currentOrganisation?->roleOf($this);
+        return $this->currentOrganisationMembership()?->role;
+    }
+
+    /**
+     * Get the user's membership of their current organisation, if any.
+     */
+    public function currentOrganisationMembership(): ?OrganisationMembership
+    {
+        return $this->currentOrganisation === null
+            ? null
+            : $this->membershipIn($this->currentOrganisation);
     }
 }
