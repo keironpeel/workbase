@@ -43,7 +43,7 @@ test('employees cannot change team assignments or remove members', function () {
     expect($organisation->memberships()->whereKey($employee->getKey())->exists())->toBeTrue();
 });
 
-test('the shared organisation capabilities match the actor role', function (OrganisationRole $role, bool $canViewTeam) {
+test('the shared organisation capabilities match the actor role', function (OrganisationRole $role, bool $canViewTeam, bool $canInvite) {
     [$organisation] = organisationWithOwner();
     $member = addOrganisationMember($organisation, $role);
     $this->actingAs($member->user);
@@ -52,11 +52,12 @@ test('the shared organisation capabilities match the actor role', function (Orga
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('organisation.can.update', $role === OrganisationRole::Owner)
-            ->where('organisation.can.view_team', $canViewTeam));
+            ->where('organisation.can.view_team', $canViewTeam)
+            ->where('organisation.can.invite', $canInvite));
 })->with([
-    'owner' => [OrganisationRole::Owner, true],
-    'manager' => [OrganisationRole::Manager, true],
-    'employee' => [OrganisationRole::Employee, false],
+    'owner' => [OrganisationRole::Owner, true, true],
+    'manager' => [OrganisationRole::Manager, true, false],
+    'employee' => [OrganisationRole::Employee, false, false],
 ]);
 
 test('an owner sees every member and can manage roles and teams', function () {

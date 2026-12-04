@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import { Form, Head, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
@@ -13,6 +14,18 @@ import { store } from '@/routes/register';
 defineProps<{
     passwordRules: string;
 }>();
+
+const page = usePage();
+
+const invitedEmail = computed(
+    () => new URL(page.url, 'http://localhost').searchParams.get('email') ?? '',
+);
+
+const loginUrl = computed(() =>
+    invitedEmail.value === ''
+        ? login()
+        : login.url({ query: { email: invitedEmail.value } }),
+);
 
 defineOptions({
     layout: {
@@ -57,6 +70,7 @@ defineOptions({
                     autocomplete="email"
                     name="email"
                     placeholder="email@example.com"
+                    :default-value="invitedEmail"
                 />
                 <InputError :message="errors.email" />
             </div>
@@ -104,7 +118,7 @@ defineOptions({
         <div class="text-center text-sm text-muted-foreground">
             Already have an account?
             <TextLink
-                :href="login()"
+                :href="loginUrl"
                 class="underline underline-offset-4"
                 :tabindex="6"
                 >Log in</TextLink

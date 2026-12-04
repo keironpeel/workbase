@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import { Form, Head, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
@@ -24,6 +25,18 @@ defineProps<{
     status?: string;
     canResetPassword: boolean;
 }>();
+
+const page = usePage();
+
+const invitedEmail = computed(
+    () => new URL(page.url, 'http://localhost').searchParams.get('email') ?? '',
+);
+
+const registerUrl = computed(() =>
+    invitedEmail.value === ''
+        ? register()
+        : register.url({ query: { email: invitedEmail.value } }),
+);
 </script>
 
 <template>
@@ -56,6 +69,7 @@ defineProps<{
                     :tabindex="1"
                     autocomplete="email"
                     placeholder="email@example.com"
+                    :default-value="invitedEmail"
                 />
                 <InputError :message="errors.email" />
             </div>
@@ -104,7 +118,7 @@ defineProps<{
 
         <div class="text-center text-sm text-muted-foreground">
             Don't have an account?
-            <TextLink :href="register()" :tabindex="5">Sign up</TextLink>
+            <TextLink :href="registerUrl" :tabindex="5">Sign up</TextLink>
         </div>
     </Form>
 </template>

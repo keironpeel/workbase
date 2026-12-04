@@ -27,6 +27,15 @@ export type TeamFilters = {
     manager: string;
 };
 
+export type TeamInvitation = {
+    id: number;
+    email: string;
+    role: OrganisationRole;
+    invited_by: string | null;
+    expires_at: string;
+    is_expired: boolean;
+};
+
 export type PaginationLink = {
     url: string | null;
     label: string;
@@ -59,5 +68,6 @@ export type OrganisationContext = {
     can: {
         update: boolean;
         view_team: boolean;
+        invite: boolean;
     };
 };

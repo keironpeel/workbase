@@ -42,6 +42,16 @@ class Organisation extends Model
     }
 
     /**
+     * The pending and historical invitations for this organisation.
+     *
+     * @return HasMany<OrganisationInvitation, $this>
+     */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(OrganisationInvitation::class);
+    }
+
+    /**
      * Determine whether the given user is a member of the organisation.
      */
     public function hasMember(User $user): bool

@@ -50,6 +50,7 @@ class HandleInertiaRequests extends Middleware
                 'can' => [
                     'update' => $organisation !== null && $user->can('update', $organisation) === true,
                     'view_team' => $organisation !== null && $user->can('viewTeam', $organisation) === true,
+                    'invite' => $organisation !== null && $user->can('manageMembers', $organisation) === true,
                 ],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',

@@ -1,28 +1,36 @@
 <script setup lang="ts">
+import type { HTMLAttributes } from 'vue';
+import { cn } from '@/lib/utils';
+
 type Props = {
     title: string;
     description?: string;
     variant?: 'default' | 'small';
+    class?: HTMLAttributes['class'];
 };
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
     variant: 'default',
 });
 </script>
 
 <template>
-    <header :class="variant === 'small' ? '' : 'mb-8 space-y-0.5'">
+    <header
+        :class="
+            cn(props.variant === 'small' ? '' : 'mb-8 space-y-0.5', props.class)
+        "
+    >
         <h2
             :class="
-                variant === 'small'
+                props.variant === 'small'
                     ? 'mb-0.5 text-base font-medium'
                     : 'text-xl font-semibold tracking-tight'
             "
         >
-            {{ title }}
+            {{ props.title }}
         </h2>
-        <p v-if="description" class="text-sm text-muted-foreground">
-            {{ description }}
+        <p v-if="props.description" class="text-sm text-muted-foreground">
+            {{ props.description }}
         </p>
     </header>
 </template>

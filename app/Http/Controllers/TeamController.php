@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Enums\OrganisationRole;
 use App\Http\Requests\TeamIndexRequest;
+use App\Models\Organisation;
+use App\Models\OrganisationInvitation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -73,6 +75,8 @@ class TeamController extends Controller
 
         return Inertia::render('team/Index', [
             'members' => $members,
+            'invitations' => $this->pendingInvitations($organisation, $actor),
+            'invitationExpiryDays' => OrganisationInvitation::EXPIRY_DAYS,
             'filters' => [
                 'search' => $search,
                 'role' => $role?->value,
@@ -85,6 +89,36 @@ class TeamController extends Controller
                 ])
                 ->all(),
         ]);
+    }
+
+    /**
+     * List the invitations that have not been accepted or declined.
+     *
+     * Only owners manage invitations, so other roles receive an empty list.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function pendingInvitations(Organisation $organisation, User $actor): array
+    {
+        if (! Gate::forUser($actor)->allows('manageMembers', $organisation)) {
+            return [];
+        }
+
+        return $organisation->invitations()
+            ->open()
+            ->with('invitedBy:id,name')
+            ->orderBy('created_at')
+            ->limit(100)
+            ->get()
+            ->map(fn (OrganisationInvitation $invitation): array => [
+                'id' => $invitation->getKey(),
+                'email' => $invitation->email,
+                'role' => $invitation->role->value,
+                'invited_by' => $invitation->invitedBy?->name,
+                'expires_at' => $invitation->expires_at->toFormattedDateString(),
+                'is_expired' => $invitation->expires_at->isPast(),
+            ])
+            ->all();
     }
 
     /**

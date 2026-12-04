@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ChevronDown, Search, X } from '@lucide/vue';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
+import InviteMemberDialog from '@/components/team/InviteMemberDialog.vue';
+import TeamInvitationRow from '@/components/team/TeamInvitationRow.vue';
 import TeamMemberRow from '@/components/team/TeamMemberRow.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,6 +14,7 @@ import type {
     OrganisationRole,
     Paginated,
     TeamFilters,
+    TeamInvitation,
     TeamLeadOption,
     TeamMember,
 } from '@/types';
@@ -29,11 +32,15 @@ defineOptions({
 
 type Props = {
     members: Paginated<TeamMember>;
+    invitations: TeamInvitation[];
+    invitationExpiryDays: number;
     filters: TeamFilters;
     leadOptions: TeamLeadOption[];
 };
 
 const props = defineProps<Props>();
+
+const page = usePage();
 
 const search = ref(props.filters.search);
 const role = ref<OrganisationRole | ''>(props.filters.role ?? '');
@@ -90,10 +97,74 @@ function changeRoleFilter(event: Event): void {
     <Head title="Team" />
 
     <div class="flex h-full flex-1 flex-col gap-6 overflow-x-auto p-4">
-        <Heading
-            title="Team"
-            description="Manage roles, team leads and organisation access."
-        />
+        <div class="flex items-start justify-between gap-4">
+            <Heading
+                title="Team"
+                description="Manage roles, team leads and organisation access."
+                class="mb-0"
+            />
+            <InviteMemberDialog
+                v-if="page.props.organisation.can.invite"
+                :expiry-days="props.invitationExpiryDays"
+            />
+        </div>
+
+        <section
+            v-if="page.props.organisation.can.invite"
+            class="flex flex-col gap-3"
+            data-test="pending-invitations"
+        >
+            <div>
+                <h2 class="text-base font-semibold">Pending invitations</h2>
+                <p class="text-sm text-muted-foreground">
+                    People who have been invited but have not joined yet.
+                </p>
+            </div>
+
+            <div
+                v-if="props.invitations.length > 0"
+                class="overflow-hidden rounded-md border border-border"
+            >
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[44rem] text-left text-sm">
+                        <thead class="border-b border-border bg-muted/50">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 font-medium">
+                                    Email
+                                </th>
+                                <th scope="col" class="px-4 py-3 font-medium">
+                                    Role
+                                </th>
+                                <th scope="col" class="px-4 py-3 font-medium">
+                                    Invited by
+                                </th>
+                                <th scope="col" class="px-4 py-3 font-medium">
+                                    Expires
+                                </th>
+                                <th scope="col" class="px-4 py-3 text-right">
+                                    <span class="sr-only">Actions</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <TeamInvitationRow
+                                v-for="invitation in props.invitations"
+                                :key="invitation.id"
+                                :invitation="invitation"
+                            />
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <p
+                v-else
+                class="rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground"
+                data-test="pending-invitations-empty"
+            >
+                No pending invitations.
+            </p>
+        </section>
 
         <div class="flex flex-col gap-3 lg:flex-row lg:items-end">
             <form class="flex-1" @submit.prevent="applyFilters">
